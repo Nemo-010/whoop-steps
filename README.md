@@ -1,0 +1,112 @@
+# whoop-steps
+
+Count steps from a WHOOP 4.0 strap, with no WHOOP account and no cloud.
+
+The strap records HR, RR intervals and accelerometer samples to its own flash and
+broadcasts them over BLE. Whoop's step numbers are computed in their cloud, so
+"getting steps out of a Whoop" really means *counting them yourself from the
+accelerometer* — which is what this repo does. Config for the band, capture, CSV
+conversion and a dependency-free counter, plus the measurements that say what the
+counter does.
+
+```
+whoop_steps.toml   config: BLE handles, capture mode, counter parameters
+capture.py         scan / live raw accel capture / --simulate / --inspect
+jsonl2csv.py       whoop4-ble JSONL -> uniform CSV (actipy-compatible)
+steps.py           the counter: gravity removal + positive-lobe counting
+test/test_pipeline.py    end-to-end suite, no hardware needed
+test/stress.py           measured accuracy and cost under noise/jitter/dropouts
+```
+
+## Quickstart
+
+```sh
+pip install bleak                 # only for real capture
+
+./capture.py scan                 # find the band
+./capture.py --config whoop_steps.toml --seconds 600
+./jsonl2csv.py data/accel.jsonl -o data/accel.csv
+./steps.py data/accel.csv --config whoop_steps.toml --out data/out
+```
+
+`data/out/accel-summary.json` gets the totals, `accel-steps.csv` gets one row per
+minute (steps, cadence). Proof without a band:
+
+```sh
+./capture.py --simulate data/walk.jsonl 600
+./jsonl2csv.py data/walk.jsonl -o data/walk.csv
+./steps.py data/walk.csv --config whoop_steps.toml
+python3 test/test_pipeline.py     # 1.8 / 1.2 / 2.4 Hz walks, still, sway, drain, 1 h
+python3 test/stress.py            # jitter, amplitude wander, noise, dropouts, 24 h
+```
+
+## The measurement that decides the design
+
+The band's **stored** accelerometer cannot count steps. A historical record
+(`HISTORICAL_DATA`, 0x2F) is one per second and carries two accel samples
+(`whoop4-ble` PROTOCOL.md: bytes 33-44 and 49-60, 3x float32 LE in g). Two
+samples per second against a ~1.8 Hz stride is below Nyquist: a drain gives you
+HR and RR, and steps from it are fiction. `jsonl2csv.py` therefore refuses to
+stay silent about it:
+
+```
+drain : 600 samples, 2.00 Hz, flagged=True, steps=0  PASS
+```
+
+Steps need `REALTIME_RAW_DATA` (0x2B), the live raw stream, on a ≥25 Hz grid that
+`steps.py` resamples to. `capture.py` keeps 0x2B packets and pulls the first
+plausible float32 triple out of each; that layout is reverse-engineered rather
+than documented, so `--inspect <hex>` exists to check candidate offsets against a
+packet you trust before believing a capture.
+
+## The counter
+
+1. magnitude `|a|` from the three axes (orientation-independent),
+2. gravity removed by a 1 s moving average,
+3. **one step per positive lobe** of the remainder, gated at 0.15 g,
+4. refractory 250 ms (4 steps/s ceiling),
+5. bursts with gaps > 2 s split, bursts shorter than 2 s dropped.
+
+The lobe choice is the part that matters. Thresholding an RMS *envelope* of a
+rectified sinusoid counts two steps per stride, because the envelope pulsates at
+twice the stride rate — that mistake cost 20% (undercount) and then 3x
+(overcount) while this was being written. The band-passed signal itself has
+exactly one positive lobe per step, and the lobe height is a direct amplitude
+test, which is what keeps a still wrist at zero instead of counting noise.
+
+## Measured (synthetic, `test/stress.py`, 600 s at 25 Hz unless stated)
+
+| case | expected | counted | error |
+|---|---|---|---|
+| clean 1.8 Hz | 1080 | 1080 | 0.00% |
+| stride jitter 15% | 1088 | 1089 | +0.09% |
+| amplitude wander 30% | 1080 | 1080 | 0.00% |
+| noise 0.12 g | 1080 | 1081 | +0.09% |
+| noise 0.20 g | 1080 | 1099 | +1.76% |
+| 5% samples dropped | 1080 | 1080 | 0.00% |
+| half walk / half still | 540 | 541 | +0.19% |
+| 24 h walk (2.16 M samples) | 156,025 | 156,026 | 0.00%, 5.9 s |
+
+Standing still and arm sway with no stride both report **0**.
+
+These are properties of this code on generated input. They are *not* a claim about
+any band: no WHOOP and no reference device were in reach, so real-world accuracy
+against ground truth is unmeasured. For context, a published open-source counter
+on a wrist-worn device scored 94%, level with the BMA421 hardware counter
+(Brondin, Salvi et al., *Open source step counter algorithm for wearable devices*,
+IoT'20 Companion) — that is the class of accuracy to expect once someone walks
+with a real band and a manual count.
+
+## What this deliberately does not do
+
+- No cloud, no account, no WHOOP API. The band's own flash is the source.
+- No claim that Whoop's number is reproducible: their steps are computed
+  server-side from data the client never sees all of.
+- `tools/stepcount.sh` wraps the Oxford `stepcount` model for comparison. It pins
+  `numpy 1.24 / scipy 1.10 / pandas 1.5`, so it needs Python ≤ 3.11; this repo's
+  counter is stdlib-only precisely so it runs anywhere, including 3.13.
+
+## Files that matter if you only read two
+
+`whoop_steps.toml` (what to capture and how to count) and `steps.py` (the maths).
+Both are commented; nothing imports anything outside the standard library.

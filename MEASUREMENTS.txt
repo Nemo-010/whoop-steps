@@ -1,0 +1,24 @@
+# measurements, 2026-12-05T22:32:25Z
+
+## test/test_pipeline.py
+walk  : expected 1080  got 1080  error  0.00%  ( 0.1s)  PASS
+slow  : expected  720  got  720  error  0.00%  ( 0.1s)  PASS
+brisk : expected 1440  got 1440  error  0.00%  ( 0.1s)  PASS
+still : expected    0  got    0  PASS
+sway  : expected    0  got    0  PASS
+drain : 600 samples, 2.00 Hz, flagged=True, steps=0  PASS
+hour  : expected  6480  got  6480  error  0.00%  counter   0.2s for 90k samples  PASS
+
+ALL PASS  (artefacts in /tmp/whoopsteps-0p2lrnsw)
+
+## test/stress.py
+clean 1.8 Hz             expected 1080  got 1080   +0.00%
+stride jitter 15%        expected 1088  got 1089   +0.09%
+amp wander 30%           expected 1080  got 1080   +0.00%
+noise 0.12 g             expected 1080  got 1081   +0.09%
+noise 0.20 g             expected 1080  got 1099   +1.76%
+5% samples dropped       expected 1080  got 1080   +0.00%
+half walk, half still    expected  540  got  541   +0.19%
+24 h walk                expected 156025  got 156026   +0.00%  (5.8s for 2.16M samples)
+
+measurements above are reproduced by ./test/stress.py

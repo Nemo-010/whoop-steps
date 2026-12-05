@@ -1,0 +1,38 @@
+# whoop-steps — config for reading a WHOOP 4.0 band and counting steps from it.
+# Consumed by capture.py / jsonl2csv.py / steps.py. Plain TOML, stdlib only.
+
+[device]
+# A WHOOP 4.0 advertises as "WHOOP <something>"; match on prefix unless address is set.
+name_prefix = "WHOOP"
+address     = ""          # e.g. "C4:12:F5:00:00:00" — skips the scan when set
+scan_timeout_s = 12.0
+
+# GATT handles, from whoop4-ble (odeleongt/whoop4-ble, MIT).
+[gatt]
+service_data        = "61080001-8d6d-82b8-614a-1c8cb0f8dcc6"
+char_cmd_to_strap   = "61080002-8d6d-82b8-614a-1c8cb0f8dcc6"
+char_cmd_from_strap = "61080003-8d6d-82b8-614a-1c8cb0f8dcc6"
+char_data_from      = "61080005-8d6d-82b8-614a-1c8cb0f8dcc6"
+char_hr_measurement = "00002a37-0000-1000-8000-00805f9b34fb"
+
+[capture]
+# "live_raw"  -> REALTIME_RAW_DATA (0x2B). The only source with enough rate for steps.
+# "historical"-> HISTORICAL_DATA (0x2F), the ~1 Hz flash drain. Records carry only
+#                two accelerometer samples per second (bytes 33-44 and 49-60), which
+#                cannot resolve a ~1.8 Hz stride. Kept for HR/RR, not for steps.
+mode              = "live_raw"
+packet_type_raw   = 0x2B
+packet_type_hist  = 0x2F
+fix_rtc           = true   # SET_CLOCK needs a 5-byte payload or the band ignores it
+resample_hz       = 25     # target grid handed to the counter; >= 25 for cadence
+chunk_seconds     = 60     # one output row per chunk
+out_dir           = "./data"
+jsonl             = "./data/accel.jsonl"
+
+# Counted regardless of source; steps.py reads [steps] only.
+[steps]
+min_step_interval_ms = 250   # refractory: 4 steps/s ceiling
+hp_window_s          = 1.0   # gravity removal (moving average) window
+min_amplitude_g      = 0.15  # a positive lobe must reach this in g to be a step
+max_step_gap_s       = 2.0   # wider gaps split a walking burst
+min_run_s            = 2.0   # ignore bursts shorter than this (a bump is not a walk)
