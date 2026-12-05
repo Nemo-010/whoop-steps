@@ -152,12 +152,9 @@ Synthetic tests still pass unchanged (`test/test_pipeline.py`), including the
 ## Reproducing
 
 ```sh
-# 310 MB, redirects and ignores Range, so one sequential pass
-curl -L -o wisdm.zip \
-  'https://archive.ics.uci.edu/static/public/507/wisdm+smartphone+and+smartwatch+activity+and+biometrics+dataset.zip'
-unzip -q wisdm.zip && unzip -q wisdm-dataset.zip
+./tools/fetch_wisdm.sh                    # 310 MB download + extract, ~2 min
 ./eval_wisdm.py wisdm-dataset/raw/watch/accel wisdm-dataset/raw/watch/gyro \
-    --out results/wisdm.json          # ~90 s for all 51 subjects
+    --out results/wisdm.json              # ~90 s for all 51 subjects
 ./sweep.py     wisdm-dataset/raw/watch/accel wisdm-dataset/raw/watch/gyro --subjects 10
 ./measure_lobes.py wisdm-dataset/raw/watch/accel wisdm-dataset/raw/watch/gyro
 ```
