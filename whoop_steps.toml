@@ -36,3 +36,13 @@ hp_window_s          = 1.0   # gravity removal (moving average) window
 min_amplitude_g      = 0.15  # a positive lobe must reach this in g to be a step
 max_step_gap_s       = 2.0   # wider gaps split a walking burst
 min_run_s            = 2.0   # ignore bursts shorter than this (a bump is not a walk)
+gait_min_hz          = 1.0   # accepted cadence band for a burst, steps/s (60 spm floor)
+gait_max_hz          = 3.0   # 180 spm; widening this to 3.5 doubles false positives on WISDM
+gait_cv_max          = 0.30  # inter-step interval regularity, 6+ intervals
+gait_cv_max_short    = 0.45  # ... and for shorter bursts
+
+[gyro]
+gyro_hp_window_s         = 1.0
+gyro_min_amplitude_rps   = 0.30   # a real arm swing is ~1-3 rad/s
+gyro_tol_ms              = 200    # coincidence window when fusing the channels
+gyro_only_min_step_interval_ms = 250

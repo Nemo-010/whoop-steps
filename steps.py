@@ -30,6 +30,10 @@ DEFAULTS = {
     "min_amplitude_g": 0.15,
     "max_step_gap_s": 2.0,
     "min_run_s": 2.0,
+    "gait_min_hz": 1.0,
+    "gait_max_hz": 3.0,
+    "gait_cv_max": 0.30,
+    "gait_cv_max_short": 0.45,
 }
 
 
@@ -134,29 +138,54 @@ def highpass(x, y, z, fs, window_s):
     return [m - g for m, g in zip(mag, grav)]
 
 
-def find_steps(hp, times, cfg):
-    """One step per positive lobe of the gravity-removed signal."""
-    gate = cfg["min_amplitude_g"]
-    min_gap = cfg["min_step_interval_ms"] / 1000.0
+def lobes(sig, times, gate, min_gap_s, return_width=False):
+    """One entry per positive lobe of `sig` that reaches `gate`.
+
+    Each entry is (time, index) of the lobe's *peak*, so the two channels can be
+    compared and fused by phase. Shared by the accelerometer and the gyroscope:
+    any periodic wrist signal with one lobe per stride can be counted this way.
+
+    With return_width, entries are (time, index, width_samples) instead, because
+    an impulsive lobe and a walking lobe have the same height but not the same
+    shape, and that difference is what separates clapping from stepping.
+    """
     peaks, last_t, lobe_max = [], None, 0.0
-    pos = hp[0] >= 0
-    for i in range(1, len(hp)):
-        v = hp[i]
+    lobe_argmax = 0
+    lobe_start = 0
+    pos = sig[0] >= 0
+    for i in range(1, len(sig)):
+        v = sig[i]
         if v > lobe_max:
             lobe_max = v
+            lobe_argmax = i
         if v >= 0 and not pos:            # negative -> positive: new lobe
-            pos, lobe_max = True, v
+            pos, lobe_max, lobe_start = True, v, i
+            lobe_argmax = i
         elif v < 0 and pos:               # positive -> negative: lobe closed
             pos = False
-            if lobe_max >= gate and (last_t is None or times[i] - last_t >= min_gap):
-                peaks.append((times[i], i))
-                last_t = times[i]
+            if lobe_max >= gate and (last_t is None or times[lobe_argmax] - last_t >= min_gap_s):
+                w = i - lobe_start
+                peaks.append((times[lobe_argmax], lobe_argmax, w) if return_width
+                             else (times[lobe_argmax], lobe_argmax))
+                last_t = times[lobe_argmax]
             lobe_max = 0.0
     return peaks
 
 
+def find_steps(hp, times, cfg):
+    """One step per positive lobe of the gravity-removed accelerometer signal."""
+    return lobes(hp, times, cfg["min_amplitude_g"], cfg["min_step_interval_ms"] / 1000.0)
+
+
 def filter_runs(peaks, cfg):
-    """Drop isolated bumps and bursts shorter than min_run_s."""
+    """Keep only bursts that look like walking.
+
+    A burst survives if it is long enough, its cadence is inside the gait band,
+    and its inter-step intervals are regular. The regularity test is what
+    separates a stride from hand activity: measured on WISDM 2.0, walking lobes
+    arrive with a coefficient of variation around 0.24, folding at 0.57 and the
+    desk/eating tasks above 0.65.
+    """
     if not peaks:
         return []
     gap = cfg["max_step_gap_s"]
@@ -168,10 +197,32 @@ def filter_runs(peaks, cfg):
             groups.append(cur)
             cur = [p]
     groups.append(cur)
+
+    lo, hi = cfg["gait_min_hz"], cfg["gait_max_hz"]
     keep = []
     for g in groups:
-        if len(g) >= 3 and (g[-1][0] - g[0][0]) >= cfg["min_run_s"]:
-            keep.extend(g)
+        if len(g) < 3 or (g[-1][0] - g[0][0]) < cfg["min_run_s"]:
+            continue
+        ts = [p[0] for p in g]
+        gaps = sorted(b - a for a, b in zip(ts, ts[1:]) if b > a)
+        if not gaps:
+            continue
+        med = gaps[len(gaps) // 2]
+        if med <= 0:
+            continue
+        # The median interval is the cadence; a missed step shows up as one gap of
+        # about twice the median and must not be mistaken for irregularity, so
+        # trim those before judging regularity.
+        rate = 1.0 / med
+        if not (lo <= rate <= hi):
+            continue
+        inner = [d for d in gaps if d <= 1.8 * med] or gaps
+        m2 = sum(inner) / len(inner)
+        cv = ((sum((d - m2) ** 2 for d in inner) / len(inner)) ** 0.5 / m2) if m2 else 9.0
+        tol = cfg["gait_cv_max"] if len(inner) >= 6 else cfg["gait_cv_max_short"]
+        if cv > tol:
+            continue
+        keep.extend(g)
     return keep
 
 

@@ -1,6 +1,6 @@
-# measurements, 2026-12-05T22:32:25Z
+# measurements, 2026-12-05T22:54:52Z
 
-## test/test_pipeline.py
+## test/test_pipeline.py (synthetic input)
 walk  : expected 1080  got 1080  error  0.00%  ( 0.1s)  PASS
 slow  : expected  720  got  720  error  0.00%  ( 0.1s)  PASS
 brisk : expected 1440  got 1440  error  0.00%  ( 0.1s)  PASS
@@ -9,16 +9,65 @@ sway  : expected    0  got    0  PASS
 drain : 600 samples, 2.00 Hz, flagged=True, steps=0  PASS
 hour  : expected  6480  got  6480  error  0.00%  counter   0.2s for 90k samples  PASS
 
-ALL PASS  (artefacts in /tmp/whoopsteps-0p2lrnsw)
 
-## test/stress.py
+## test/stress.py (synthetic input)
 clean 1.8 Hz             expected 1080  got 1080   +0.00%
 stride jitter 15%        expected 1088  got 1089   +0.09%
 amp wander 30%           expected 1080  got 1080   +0.00%
-noise 0.12 g             expected 1080  got 1081   +0.09%
-noise 0.20 g             expected 1080  got 1099   +1.76%
+noise 0.12 g             expected 1080  got 1080   +0.00%
+noise 0.20 g             expected 1080  got 1081   +0.09%
 5% samples dropped       expected 1080  got 1080   +0.00%
 half walk, half still    expected  540  got  541   +0.19%
-24 h walk                expected 156025  got 156026   +0.00%  (5.8s for 2.16M samples)
-
+24 h walk                expected 156025  got 156026   +0.00%  (6.0s for 2.16M samples)
 measurements above are reproduced by ./test/stress.py
+
+## eval_wisdm.py (WISDM 2.0: 51 subjects, watch accel+gyro, 20 Hz)
+
+activity       min  segs     accel     gyro coincide      minrate_agree      wpd
+walking      155.8    52      84.5     87.1     51.2     60.0     59.3     89.2
+jogging      152.8    51     156.0    111.7    133.4    108.8    115.1    144.3
+stairs       146.8    49      93.0     14.1     52.6     13.4     15.3     86.4
+sitting      155.8    52       1.0      2.2      0.7      0.6      0.6     72.7
+standing     152.8    51       1.3      2.8      0.6      0.7      0.6     68.6
+typing       152.8    51       1.8      5.3      0.8      1.1      1.1     73.8
+teeth        155.8    52      19.0     25.1     12.1     11.6     13.6     99.6
+soup         152.8    51       0.6      4.9      0.5      0.4      0.2     56.1
+chips        155.8    52       1.1      6.2      0.4      0.7      0.3     51.8
+pasta        152.8    51       2.8      6.4      1.4      1.8      1.6     68.7
+drinking     155.8    52       0.7      2.6      0.3      0.3      0.2     47.9
+sandwich     152.8    51       2.9      5.5      1.4      0.7      0.6     55.7
+kicking      155.9    54      11.4      1.4     12.6      0.9      0.6     63.3
+catch        149.8    50       9.9      7.1     14.2      2.4      2.2     55.4
+dribbling    155.8    52      57.7     47.9     50.3     36.4     34.0     85.6
+writing      155.8    52       0.6      3.4      0.2      0.4      0.1     61.7
+clapping     155.8    52      54.1     64.6     53.1     46.0     44.7    101.7
+folding      155.8    52       4.7      0.8      6.9      0.1      0.0     66.8
+
+false positives over 1854.5 min of labelled no-step activity
+  accel        14071 steps    7.59 steps/min
+  gyro         20139 steps   10.86 steps/min
+  coincide     12204 steps    6.58 steps/min
+  min          10016 steps    5.40 steps/min
+  rate_agree    9904 steps    5.34 steps/min
+  wpd         127553 steps   68.78 steps/min
+
+locomotion, steps/min (physiological range in brackets)
+  walking  [ 84-132] accel  84.5  gyro  87.1  coincide  51.2*  min  60.0*  rate_agree  59.3*  wpd  89.2
+  jogging  [132-204] accel 156.0  gyro 111.7*  coincide 133.4  min 108.8*  rate_agree 115.1*  wpd 144.3
+  stairs   [ 60-120] accel  93.0  gyro  14.1*  coincide  52.6*  min  13.4*  rate_agree  15.3*  wpd  86.4
+  (* outside the physiological range for that gait)
+
+ball sports (ambiguous: excluded from both totals)
+  kicking    accel  11.4  gyro   1.4  coincide  12.6  min   0.9  rate_agree   0.6  wpd  63.3
+  catch      accel   9.9  gyro   7.1  coincide  14.2  min   2.4  rate_agree   2.2  wpd  55.4
+  dribbling  accel  57.7  gyro  47.9  coincide  50.3  min  36.4  rate_agree  34.0  wpd  85.6
+
+agreement with accel-only on locomotion segments (absolute relative difference)
+  accel       median  0.00%  mean  0.00%  n=137
+  gyro        median 18.49%  mean 50.13%  n=137
+  coincide    median 20.86%  mean 33.81%  n=137
+  min         median 11.27%  mean 47.75%  n=137
+  rate_agree  median  0.00%  mean 45.99%  n=137
+  wpd         median 11.80%  mean 12.08%  n=137
+
+wrote results/wisdm.json (927 segments)

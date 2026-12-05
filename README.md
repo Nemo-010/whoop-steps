@@ -14,6 +14,12 @@ whoop_steps.toml   config: BLE handles, capture mode, counter parameters
 capture.py         scan / live raw accel capture / --simulate / --inspect
 jsonl2csv.py       whoop4-ble JSONL -> uniform CSV (actipy-compatible)
 steps.py           the counter: gravity removal + positive-lobe counting
+fuse.py            accelerometer + gyroscope counting and fusion
+eval_wisdm.py      evaluation on WISDM 2.0 (UCI 507): accel vs gyro vs fused
+sweep.py           threshold tradeoff sweep on the same data
+measure_lobes.py   lobe shape/amplitude per activity, used to pick the gates
+wisdm.py           parser for the WISDM 2.0 raw format
+WISDM.md           the evaluation, with numbers
 test/test_pipeline.py    end-to-end suite, no hardware needed
 test/stress.py           measured accuracy and cost under noise/jitter/dropouts
 ```
@@ -58,6 +64,24 @@ Steps need `REALTIME_RAW_DATA` (0x2B), the live raw stream, on a ≥25 Hz grid t
 plausible float32 triple out of each; that layout is reverse-engineered rather
 than documented, so `--inspect <hex>` exists to check candidate offsets against a
 packet you trust before believing a capture.
+
+## Evaluated on real wrist data
+
+WISDM 2.0 (UCI 507), 51 subjects, watch accelerometer **and** gyroscope, 20 Hz:
+927 segments, including 30.9 hours of labelled non-walking activity. Full tables
+in [WISDM.md](WISDM.md); the short version:
+
+| | walking | jogging | stairs | false positives |
+|---|---|---|---|---|
+| accelerometer | **84.5 spm** | **156.0 spm** | **93.0 spm** | 7.6 /min |
+| gyroscope | 87.1 | 111.7 (low) | 14.1 (fails) | 10.9 /min |
+| fused, best rule | 51.2 (low) | 133.4 | 52.6 (low) | 6.6 /min |
+
+Only the accelerometer lands inside the physiological cadence range for all three
+gaits; every fusion rule trades real steps for false-positive suppression. 63% of
+non-walking segments report zero steps, and the residual error is concentrated in
+clapping (54 spm) and tooth brushing (19 spm) — rhythmic hand motion that a wrist
+accelerometer cannot tell from walking.
 
 ## The counter
 
