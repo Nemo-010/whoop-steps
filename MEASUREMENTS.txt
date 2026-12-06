@@ -1,4 +1,4 @@
-# measurements, 2026-12-05T22:54:52Z
+# measurements, 2026-12-06 (API round added)
 
 ## test/test_pipeline.py (synthetic input)
 walk  : expected 1080  got 1080  error  0.00%  ( 0.1s)  PASS
@@ -113,3 +113,24 @@ agreement with accel-only on locomotion segments
   rate_agree  median 100.00%  mean 55.56%  n=45
   wpd         median  5.83%  mean 10.59%  n=45
 
+
+## test/test_api.py (HTTP service, loopback)
+batch  : http 143 steps, steps.py 143 steps, expect ~142  PASS
+live   : first step result after 34 of 3000 samples, 142 steps total, 13.4 s  PASS
+live   : server 142 steps, stream.py 142 steps  PASS
+drift  : streaming vs batch on identical data: 142 vs 143 steps (0.7%)
+100 Hz : http 48, batch 48, streaming 46 (4.2% apart, lag 0.56 s)  PASS
+bad    : POST junk -> HTTP 400  PASS
+auth   : without 401, with 200  PASS
+perf   : batch 3000 samples in 0.016 s over HTTP (192452 samples/s)
+latency: result after sample sent: median 4.7 ms, p90 4.9 ms, max 69.2 ms (n=257)
+perf   : streaming 3000 samples in 13.45 s (223 samples/s, paced at 250/s)
+ALL PASS  (artefacts in /tmp/whoopsteps-api-8cg9nk4l)
+
+## test/test_stream_vs_batch.py (WISDM watch data, streaming vs batch)
+segments: 71
+relative difference streaming vs batch: median +0.00%, mean -3.01%, median |diff| 0.00%, p90 |diff| 19.35%
+
+activity         n  batch/min stream/min    delta
+catch            4         66         66     -0.8%
+chips            2         12         12     +0.0%

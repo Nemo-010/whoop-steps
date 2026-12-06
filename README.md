@@ -14,6 +14,10 @@ whoop_steps.toml   config: BLE handles, capture mode, counter parameters
 capture.py         scan / live raw accel capture / --simulate / --inspect
 jsonl2csv.py       whoop4-ble JSONL -> uniform CSV (actipy-compatible)
 steps.py           the counter: gravity removal + positive-lobe counting
+stream.py          the same counter, streaming (0.52 s lag) for live data
+serve.py           HTTP endpoint: POST CSV or stream samples, get step counts
+client.py          client for that endpoint: batch, --follow, --stdin
+API.md             the HTTP interface, its latency cost, and measured numbers
 fuse.py            accelerometer + gyroscope counting and fusion
 eval_wisdm.py      evaluation on WISDM 2.0 (UCI 507), 20 Hz wrist: accel vs gyro
 eval_pamap2.py     evaluation on PAMAP2 (UCI 231), 100 Hz wrist: accel vs gyro
@@ -70,6 +74,22 @@ Steps need `REALTIME_RAW_DATA` (0x2B), the live raw stream, on a ≥25 Hz grid t
 plausible float32 triple out of each; that layout is reverse-engineered rather
 than documented, so `--inspect <hex>` exists to check candidate offsets against a
 packet you trust before believing a capture.
+
+## Over HTTP, live
+
+```sh
+python3 serve.py                       # http://127.0.0.1:8080
+python3 client.py walk.csv             # -> {"steps": 143, "cadence_spm": 108.0, ...}
+python3 client.py --follow cap.csv     # watch the count tick up as the watch walks
+curl -s -X POST --data-binary @walk.csv http://127.0.0.1:8080/steps
+```
+
+`/steps` takes a whole CSV; `/steps/stream` takes samples one line at a time and
+answers as they land. Both use the same counter, so the web answer cannot drift
+from the file answer. Streaming costs a measured 0.52 s of lag: the batch counter
+centres its gravity window, and a trailing window instead invents steps (tooth
+brushing went from 10 to 96 steps/min on WISDM). Details and numbers in
+[API.md](API.md).
 
 ## Evaluated on real wrist data, twice
 

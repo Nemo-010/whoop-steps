@@ -72,6 +72,30 @@ def load_config(path):
 
 
 # ------------------------------------------------------------------ io ------
+def parse_rows(rows, fieldnames=None, source="<rows>"):
+    """(times, x, y, z) from an iterable of dict-like rows.
+
+    Shared by load_csv and the HTTP service so both accept exactly the same
+    input. Rows missing a usable time or axis are skipped, not guessed at.
+    """
+    times, x, y, z = [], [], [], []
+    names = {c.lower(): c for c in (fieldnames or [])}
+    if not {"x", "y", "z"}.issubset(names):
+        raise SystemExit("%s: need columns time,x,y,z (got %s)" % (source, fieldnames))
+    tcol = names.get("time") or names.get("timestamp") or names.get("ts")
+    if tcol is None:
+        raise SystemExit("%s: need a time, timestamp or ts column" % source)
+    for row in rows:
+        try:
+            times.append(float(row[tcol]))
+            x.append(float(row[names["x"]]))
+            y.append(float(row[names["y"]]))
+            z.append(float(row[names["z"]]))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return times, x, y, z
+
+
 def load_csv(path):
     times, x, y, z = [], [], [], []
     with open(path, newline="", encoding="utf-8") as f:
