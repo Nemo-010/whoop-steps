@@ -132,9 +132,10 @@ def cadence_of(peaks):
 def counts_for_segment(grid, ax, ay, az, gx, gy, gz, cfg, gcfg, fs):
     a_hp = fusemod._hp(ax, ay, az, fs, cfg["hp_window_s"])
     g_hp = fusemod._hp(gx, gy, gz, fs, gcfg["gyro_hp_window_s"])
-    a_raw = stepmod.lobes(a_hp, grid, cfg["min_amplitude_g"],
-                          cfg["min_step_interval_ms"] / 1000.0)
-    g_raw = stepmod.lobes(g_hp, grid, gcfg["gyro_min_amplitude_rps"],
+    a_raw = stepmod.lobes(stepmod.impact_smooth(a_hp, fs, cfg), grid,
+                          cfg["min_amplitude_g"], cfg["min_step_interval_ms"] / 1000.0)
+    g_raw = stepmod.lobes(stepmod.impact_smooth(g_hp, fs, dict(cfg, smooth_ms=gcfg.get("gyro_smooth_ms", 120))), grid,
+                          gcfg["gyro_min_amplitude_rps"],
                           gcfg["gyro_only_min_step_interval_ms"] / 1000.0)
     a = stepmod.filter_runs(a_raw, cfg)
     g = stepmod.filter_runs(g_raw, cfg)

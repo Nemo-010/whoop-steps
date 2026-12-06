@@ -1,11 +1,13 @@
 PY ?= python3
-WISDM ?= $(if $(WISDM_DIR),$(WISDM_DIR)/raw/watch,)
+WISDM ?= ./wisdm-dataset
+PAMAP2 ?= ./pamap2-dataset
 
-.PHONY: test stress demo wisdm sweep clean
+.PHONY: test stress demo wisdm pamap2 clean
 
 test:
 	$(PY) test/test_pipeline.py
 	$(PY) test/test_wisdm.py
+	$(PY) test/test_pamap2.py
 
 stress:
 	$(PY) test/stress.py
@@ -15,12 +17,12 @@ demo:
 	./jsonl2csv.py data/walk.jsonl -o data/walk.csv
 	./steps.py data/walk.csv --config whoop_steps.toml --out data/out
 
-# needs an extract of WISDM 2.0 (UCI 507); see WISDM.md
+# both need ./tools/fetch_*.sh first
 wisdm:
-	$(PY) eval_wisdm.py $(WISDM)/accel $(WISDM)/gyro --out results/wisdm.json
+	$(PY) eval_wisdm.py $(WISDM)/raw/watch/accel $(WISDM)/raw/watch/gyro --out results/wisdm.json
 
-sweep:
-	$(PY) sweep.py $(WISDM)/accel $(WISDM)/gyro --subjects 10
+pamap2:
+	$(PY) eval_pamap2.py $(PAMAP2)/PAMAP2_Dataset/Protocol --out results/pamap2.json
 
 clean:
 	rm -rf data outputs

@@ -15,11 +15,17 @@ capture.py         scan / live raw accel capture / --simulate / --inspect
 jsonl2csv.py       whoop4-ble JSONL -> uniform CSV (actipy-compatible)
 steps.py           the counter: gravity removal + positive-lobe counting
 fuse.py            accelerometer + gyroscope counting and fusion
-eval_wisdm.py      evaluation on WISDM 2.0 (UCI 507): accel vs gyro vs fused
+eval_wisdm.py      evaluation on WISDM 2.0 (UCI 507), 20 Hz wrist: accel vs gyro
+eval_pamap2.py     evaluation on PAMAP2 (UCI 231), 100 Hz wrist: accel vs gyro
 sweep.py           threshold tradeoff sweep on the same data
 measure_lobes.py   lobe shape/amplitude per activity, used to pick the gates
 wisdm.py           parser for the WISDM 2.0 raw format
-WISDM.md           the evaluation, with numbers
+pamap2.py          parser for the PAMAP2 raw format (wrist IMU)
+pamap2csv.py       PAMAP2 .dat -> CSV for steps.py
+garmin/            Connect IQ sensors, the counter ported to Monkey C, and how
+                   to log your own steps next to Garmin's
+WISDM.md           the WISDM evaluation, with numbers
+GARMIN.md          Garmin: what is measurable, what is not, and PAMAP2 numbers
 test/test_pipeline.py    end-to-end suite, no hardware needed
 test/stress.py           measured accuracy and cost under noise/jitter/dropouts
 ```
@@ -65,7 +71,7 @@ plausible float32 triple out of each; that layout is reverse-engineered rather
 than documented, so `--inspect <hex>` exists to check candidate offsets against a
 packet you trust before believing a capture.
 
-## Evaluated on real wrist data
+## Evaluated on real wrist data, twice
 
 WISDM 2.0 (UCI 507), 51 subjects, watch accelerometer **and** gyroscope, 20 Hz:
 927 segments, including 30.9 hours of labelled non-walking activity. Full tables
@@ -82,6 +88,18 @@ gaits; every fusion rule trades real steps for false-positive suppression. 63% o
 non-walking segments report zero steps, and the residual error is concentrated in
 clapping (54 spm) and tooth brushing (19 spm) — rhythmic hand motion that a wrist
 accelerometer cannot tell from walking.
+
+The same question was then put to a 100 Hz wrist IMU with gyro, PAMAP2 (UCI 231,
+9 subjects): accelerometer 3 of 5 gaits in range at 4.41 false steps/min, gyroscope
+1 of 5, and again no fusion rule beats the accelerometer. It also caught a real
+bug that 20 Hz data hid — at 100 Hz a heel strike splits one step into two lobes —
+which is why `steps.py` now damps impacts above 40 Hz. Details in
+[GARMIN.md](GARMIN.md).
+
+Garmin's own sensors are the one thing you cannot download: no public Garmin IMU
+dataset exists, but Connect IQ hands apps both accelerometer (milli-G) and
+gyroscope (deg/s), so `garmin/` exists to log your own samples next to Garmin's
+step count.
 
 ## The counter
 

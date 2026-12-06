@@ -70,4 +70,46 @@ agreement with accel-only on locomotion segments (absolute relative difference)
   rate_agree  median  0.00%  mean 45.99%  n=137
   wpd         median 11.80%  mean 12.08%  n=137
 
-wrote results/wisdm.json (927 segments)
+## eval_pamap2.py (PAMAP2: 9 subjects, wrist IMU accel+gyro, 100 Hz)
+
+activity               min  segs     accel     gyro coincide      minrate_agree      wpd
+lying                 32.1     8       0.7      1.7      0.2      0.6      0.6    146.2
+sitting               30.9     8       0.9      2.9      0.6      0.4      0.3    123.2
+standing              31.7     8       0.9      3.7      0.3      0.9      0.7    108.7
+walking               39.8     8      69.0    104.5     54.6     68.9     69.0     96.9
+running               16.4     6     144.2     72.0    136.1     71.5     71.9    147.9
+cycling               27.4     7       5.7     10.9      4.1      4.1      4.6    134.7
+nordic walking        31.3     7     102.4     45.3     53.6     45.3     46.0     94.6
+ascending stairs      19.5    16      83.2     30.7     27.9     28.9     29.0     86.0
+descending stairs     17.5    17      56.8      5.9     26.4      5.8      4.5     96.3
+vacuum cleaning       29.2     8       7.0     11.2      7.2      3.0      1.4     95.0
+ironing               39.8     8      10.2      3.3      4.1      2.6      4.9     94.3
+rope jumping           8.2     5      63.5     32.1     39.4     30.8     30.8     96.4
+
+false positives over 191.0 min of labelled no-step activity
+  accel          842 steps    4.41 steps/min
+  gyro          1020 steps    5.34 steps/min
+  coincide       523 steps    2.74 steps/min
+  min            364 steps    1.91 steps/min
+  rate_agree     412 steps    2.16 steps/min
+  wpd          22160 steps  116.00 steps/min
+
+locomotion, steps/min (physiological range in brackets)
+  walking           [ 84-132] accel  69.0*  gyro 104.5  coincide  54.6*  min  68.9*  rate_agree  69.0*  wpd  96.9
+  running           [132-204] accel 144.2  gyro  72.0*  coincide 136.1  min  71.5*  rate_agree  71.9*  wpd 147.9
+  nordic walking    [ 84-140] accel 102.4  gyro  45.3*  coincide  53.6*  min  45.3*  rate_agree  46.0*  wpd  94.6
+  ascending stairs  [ 60-130] accel  83.2  gyro  30.7*  coincide  27.9*  min  28.9*  rate_agree  29.0*  wpd  86.0
+  descending stairs [ 60-130] accel  56.8*  gyro   5.9*  coincide  26.4*  min   5.8*  rate_agree   4.5*  wpd  96.3
+  (* outside the physiological range for that gait)
+
+ambiguous (reported, not scored)
+  rope jumping      accel  63.5  gyro  32.1  coincide  39.4  min  30.8  rate_agree  30.8  wpd  96.4
+
+agreement with accel-only on locomotion segments
+  accel       median  0.00%  mean  0.00%  n=45
+  gyro        median 100.00%  mean 58.66%  n=45
+  coincide    median 50.00%  mean 48.38%  n=45
+  min         median 100.00%  mean 55.30%  n=45
+  rate_agree  median 100.00%  mean 55.56%  n=45
+  wpd         median  5.83%  mean 10.59%  n=45
+

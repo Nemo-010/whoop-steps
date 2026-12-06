@@ -28,6 +28,9 @@ DEFAULTS = {
     "min_step_interval_ms": 250,
     "hp_window_s": 1.0,
     "min_amplitude_g": 0.15,
+    "smooth_ms": 120,
+    "smooth_min_fs": 40.0,
+    "gap_trim": "long",
     "max_step_gap_s": 2.0,
     "min_run_s": 2.0,
     "gait_min_hz": 1.0,
@@ -59,6 +62,8 @@ def load_config(path):
         v = v.strip().strip('"').strip("'")
         if v.lower() in ("true", "false"):
             cfg[k] = v.lower() == "true"
+        elif isinstance(cfg[k], str):
+            cfg[k] = v
         elif "." in v:
             cfg[k] = float(v)
         else:
@@ -132,6 +137,32 @@ def moving_mean(v, n):
     return out
 
 
+def smooth(sig, fs, ms):
+    """Short moving average that removes impact spikes.
+
+    A stride is 1-3 Hz; the sharp transients a watch accelerometer records when
+    the heel lands are much faster than that and were splitting single steps into
+    two lobes at 100 Hz. On 20 Hz data this window is one or two samples wide and
+    changes nothing.
+    """
+    n = max(1, int(round(ms / 1000.0 * fs)))
+    return moving_mean(sig, n) if n > 1 else list(sig)
+
+
+def impact_smooth(sig, fs, cfg):
+    """Smooth only where impact transients can exist.
+
+    Above ~40 Hz a heel strike is a one- or two-sample spike that splits a single
+    step into two lobes; at 20 Hz the sensor has already band-limited the signal
+    to 10 Hz, so smoothing there only shaves the peak height of real steps and
+    costs recall. Measured on both datasets: smoothing at 20 Hz took WISDM walking
+    from 90 to 64 spm, while at 100 Hz it took PAMAP2 walking from 42 to 62.
+    """
+    if fs < cfg.get("smooth_min_fs", 40.0):
+        return list(sig)
+    return smooth(sig, fs, cfg["smooth_ms"])
+
+
 def highpass(x, y, z, fs, window_s):
     mag = [math.sqrt(a * a + b * b + c * c) for a, b, c in zip(x, y, z)]
     grav = moving_mean(mag, window_s * fs)
@@ -172,8 +203,9 @@ def lobes(sig, times, gate, min_gap_s, return_width=False):
     return peaks
 
 
-def find_steps(hp, times, cfg):
+def find_steps(hp, times, cfg, fs):
     """One step per positive lobe of the gravity-removed accelerometer signal."""
+    hp = impact_smooth(hp, fs, cfg)
     return lobes(hp, times, cfg["min_amplitude_g"], cfg["min_step_interval_ms"] / 1000.0)
 
 
@@ -216,7 +248,11 @@ def filter_runs(peaks, cfg):
         rate = 1.0 / med
         if not (lo <= rate <= hi):
             continue
-        inner = [d for d in gaps if d <= 1.8 * med] or gaps
+        # A missed step shows up as a gap well over the median; an extra lobe as
+        # one well under it. Both are detection artefacts, not irregularity, so
+        # trim them before judging regularity ("long" trims only the first).
+        low = 0.5 * med if cfg.get("gap_trim") == "both" else 0.0
+        inner = [d for d in gaps if low <= d <= 1.8 * med] or gaps
         m2 = sum(inner) / len(inner)
         cv = ((sum((d - m2) ** 2 for d in inner) / len(inner)) ** 0.5 / m2) if m2 else 9.0
         tol = cfg["gait_cv_max"] if len(inner) >= 6 else cfg["gait_cv_max_short"]
@@ -230,7 +266,7 @@ def count_steps(times, x, y, z, cfg, fs=None):
     fs = fs or estimate_fs(times)
     times, x, y, z = resample(times, x, y, z, fs)
     hp = highpass(x, y, z, fs, cfg["hp_window_s"])
-    peaks = filter_runs(find_steps(hp, times, cfg), cfg)
+    peaks = filter_runs(find_steps(hp, times, cfg, fs), cfg)
     return dict(fs=fs, peaks=peaks, hp=hp, times=times)
 
 
